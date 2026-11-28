@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Pedometer } from 'expo-sensors';
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import { nativeAudio, type AudioStatus } from '@/audio/native-audio';
@@ -12,7 +12,7 @@ import { useMotionReminder } from '@/hooks/use-motion-reminder';
 const storageKey = 'midyo/listening-v1';
 
 function useListeningState() {
-  const { connection } = useBluetooth();
+  const { connection, disconnect } = useBluetooth();
   const [preferences, setPreferences] = useState(defaults);
   const [ready, setReady] = useState(false);
   const [audio, setAudio] = useState<AudioStatus | null>(null);
@@ -47,6 +47,14 @@ function useListeningState() {
       setFeedback('The Android audio service could not apply these settings.');
     });
   }, [ready, equalizer, gains, history]);
+
+  const previousOutput = useRef<string | null>(null);
+  useEffect(() => {
+    const next = audio?.route?.name ?? null;
+    const previous = previousOutput.current;
+    previousOutput.current = next;
+    if (previous && !next && connection && deviceName(connection.device).toLowerCase() === previous.toLowerCase()) void disconnect();
+  }, [audio?.route?.name, connection, disconnect]);
 
   const canRemind = ready && preferences.motion && (audio?.playing === true || (!nativeAudio && Boolean(connection)));
   const motion = useMotionReminder(canRemind);

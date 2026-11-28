@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import type { PropsWithChildren } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View, type GestureResponderHandlers } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export const colors = {
@@ -14,10 +14,11 @@ export const colors = {
   alert: '#ffbbaf',
 };
 
-export function Page({ children }: PropsWithChildren) {
+export function Page({ children, gestureHandlers }: PropsWithChildren<{ gestureHandlers?: GestureResponderHandlers }>) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <ScrollView
+      {...gestureHandlers}
       className="flex-1 bg-canvas"
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"

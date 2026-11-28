@@ -17,6 +17,8 @@ export function Wellness() {
       <Text className="text-lg font-bold text-ink">{minutes} / {data.dailyMinutes} min today</Text>
       <Action label={'Daily goal Â· ' + data.dailyMinutes + ' min'} icon={Clock3} secondary onPress={() => change({ dailyMinutes: data.dailyMinutes === 120 ? 60 : data.dailyMinutes === 60 ? 180 : 120 })} />
       {data.wellness && minutes >= data.dailyMinutes && <Text accessibilityLiveRegion="polite" className="text-sm text-alert">Youâ€™ve reached your daily goal. Consider a quiet break.</Text>}
+      <Action label={'Break interval · ' + data.breakMinutes + ' min'} icon={Clock3} secondary onPress={() => change({ breakMinutes: data.breakMinutes === 60 ? 30 : 60 })} />
+      {data.wellness && minutes > 0 && minutes % data.breakMinutes < 3 && minutes >= data.breakMinutes && <Text className="text-sm text-mint">It’s a good time for a quiet break.</Text>}
       <Text className="text-xs leading-5 text-muted">Listening time does not measure sound exposure or hearing safety.</Text>
     </View>
     <SectionTitle>Movement log</SectionTitle>

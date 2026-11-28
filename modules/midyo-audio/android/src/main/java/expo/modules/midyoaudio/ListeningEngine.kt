@@ -108,7 +108,8 @@ internal class ListeningEngine private constructor(private val context: Context)
       @Suppress("DEPRECATION")
       if (audio.isBluetoothA2dpOn) audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() else emptyList()
     }
-    return devices.firstOrNull {
+    val connectedIds = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.id }.toSet()
+    return devices.filter { it.id in connectedIds }.firstOrNull {
       it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
         || it.type == AudioDeviceInfo.TYPE_HEARING_AID
     }

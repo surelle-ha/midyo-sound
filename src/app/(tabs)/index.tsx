@@ -45,7 +45,7 @@ export default function MyDeviceScreen() {
   const bluetoothLabel = ready ? 'Bluetooth on' : state === State.PoweredOff ? 'Bluetooth off' : 'Bluetooth';
 
   return (
-    <Page>
+    <Page gestureHandlers={swipe.panHandlers}>
       <View className="mb-5 flex-row flex-wrap items-center justify-between gap-2">
         <View className="flex-row items-center gap-2.5">
           <View className="size-9 items-center justify-center rounded-xl bg-accent">
