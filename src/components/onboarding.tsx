@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Modal, Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import { ArrowRight, Bluetooth, Check, Headphones, Settings2, Sparkles } from 'lucide-react-native';
 import { State } from 'react-native-ble-plx';
-import { Action, colors, Kicker, Notice } from '@/components/ui';
+import { Action, colors, Kicker, Notice, VersionFooter } from '@/components/ui';
 import { useBluetooth } from '@/hooks/use-bluetooth';
 import { useListening } from '@/hooks/use-listening';
 import { useExperience } from '@/hooks/use-experience';
@@ -75,6 +75,7 @@ export function Onboarding() {
           if (step >= 3 && !await verify(false)) { setStep(3); return; }
           if (step === 4) { change({ onboarded: true }); setStep(0); } else setStep(step + 1);
         }} />
+        <VersionFooter />
       </>}
     </ScrollView>
   </Modal>;

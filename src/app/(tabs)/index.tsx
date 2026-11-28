@@ -1,8 +1,7 @@
 import { router } from 'expo-router';
-import { AudioLines, Bluetooth, ScanLine, Settings2, Volume2 } from 'lucide-react-native';
+import { AudioLines, ScanLine, Settings2, Volume2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
-import { State } from 'react-native-ble-plx';
 
 import { detectDeviceKind } from '@/bluetooth/device-kind';
 import { deviceName } from '@/bluetooth/telemetry';
@@ -17,15 +16,16 @@ import { Equalizer } from '@/components/equalizer';
 import { Action, colors, Notice, Page } from '@/components/ui';
 import { useBluetooth } from '@/hooks/use-bluetooth';
 import { useListening } from '@/hooks/use-listening';
+import { UpgradeButton } from '@/components/upgrade-button';
 
 export default function MyDeviceScreen() {
-  const { connection, connectionMessage, state } = useBluetooth();
+  const { connection, connectionMessage, connecting, issue } = useBluetooth();
   const { audio, appearance, warning, feedback, showMediaVolume, openBluetoothSettings } = useListening();
-  const { current } = useExperience();
+  const { current, reconnectDevice } = useExperience();
   const [sheet, setSheet] = useState(false);
   const [mode, setMode] = useState(0);
   const [opacity] = useState(() => new Animated.Value(1));
-  const sections = ['Midyo Sound', 'Midyo Insights', 'Midyo Wellness'];
+  const sections = ['Sound', 'Insights', 'Wellness'];
   function changeMode(next: number) {
     const selected = Math.max(0, Math.min(2, next));
     Animated.timing(opacity, { toValue: 0, duration: 120, useNativeDriver: true }).start(() => {
@@ -42,8 +42,6 @@ export default function MyDeviceScreen() {
   const name = connection ? deviceName(connection.device) : route?.name;
   const detectedKind = detectDeviceKind(connection?.telemetry, name, connection?.device.name ?? undefined);
   const kind = appearance === 'auto' ? detectedKind ?? 'earbuds' : appearance;
-  const ready = state === State.PoweredOn || Boolean(route);
-  const bluetoothLabel = ready ? 'Bluetooth on' : state === State.PoweredOff ? 'Bluetooth off' : 'Bluetooth';
 
   return (
     <Page gestureHandlers={swipe.panHandlers}>
@@ -54,10 +52,7 @@ export default function MyDeviceScreen() {
           </View>
           <Text className="text-[26px] font-black tracking-[-1.4px] text-ink">midyo</Text>
         </View>
-        <View className="flex-row items-center gap-1.5 rounded-full border border-edge bg-panel px-3 py-1.5">
-          <Bluetooth color={ready ? colors.mint : colors.accent} size={13} />
-          <Text className="text-xs font-semibold text-muted">{bluetoothLabel}</Text>
-        </View>
+        <UpgradeButton />
       </View>
 
       <Text accessibilityRole="header" className="text-[37px] font-bold leading-[43px] tracking-[-1.7px] text-ink">My Device</Text>
@@ -76,7 +71,12 @@ export default function MyDeviceScreen() {
           onChangeType={() => setSheet(true)}
         />
         {!connection && (
-          <Action label={route ? 'Look for battery data' : 'Find a device'} icon={ScanLine} onPress={() => router.navigate('/discover')} />
+          <>
+            <Action label={current && connecting === current.id ? 'Connecting…' : 'Read battery data'} icon={ScanLine}
+              busy={Boolean(current && connecting === current.id)} disabled={Boolean(connecting)}
+              onPress={() => current ? void reconnectDevice(current) : router.navigate('/discover')} />
+            {issue && <Notice>{issue.message}</Notice>}
+          </>
         )}
         {(audio?.mediaActive || audio?.mediaMuted) && (
           <View className="gap-2">
@@ -102,9 +102,8 @@ export default function MyDeviceScreen() {
         )}
         <DeviceSheet visible={sheet} close={() => setSheet(false)} />
         <View {...swipe.panHandlers} className="gap-3">
-          <View className="flex-row gap-2">{sections.map((section, index) => <Pressable key={section} accessibilityRole="button" accessibilityState={{ selected: mode === index }} onPress={() => changeMode(index)} className="flex-1 items-center py-3"><Text className={mode === index ? 'text-xs font-bold text-accent' : 'text-xs text-muted'}>{section.replace('Midyo ', '')}</Text></Pressable>)}</View>
+          <View className="flex-row gap-2">{sections.map((section, index) => <Pressable key={section} accessibilityRole="tab" accessibilityState={{ selected: mode === index }} onPress={() => changeMode(index)} className="flex-1 items-center py-3"><Text className={mode === index ? 'text-xs font-bold text-accent' : 'text-xs text-muted'}>{section}</Text></Pressable>)}</View>
           <Animated.View style={{ opacity }} className="gap-3">
-            <Text className="text-[25px] font-bold text-ink">{sections[mode]}</Text>
             {mode === 0 && <><Equalizer /><DeviceDashboard /></>}
             {mode === 1 && <Insights />}
             {mode === 2 && <Wellness />}

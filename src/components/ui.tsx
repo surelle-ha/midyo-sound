@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react-native';
+import Constants from 'expo-constants';
 import type { PropsWithChildren } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View, type GestureResponderHandlers } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,11 +25,18 @@ export function Page({ children, gestureHandlers }: PropsWithChildren<{ gestureH
       keyboardShouldPersistTaps="handled"
       overScrollMode="never"
       bounces={false}
-      contentContainerStyle={{ paddingTop: top + 14, paddingHorizontal: 22, paddingBottom: bottom + 24 }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: top + 14, paddingHorizontal: 22, paddingBottom: bottom + 24 }}
     >
       <View className="mx-auto w-full max-w-[560px]">{children}</View>
+      <VersionFooter />
     </ScrollView>
   );
+}
+
+export function VersionFooter() {
+  const version = Constants.expoConfig?.version;
+  if (!version) return null;
+  return <Text className="mt-auto pt-6 text-center text-[11px] text-muted">Version {version}</Text>;
 }
 
 export function IconTile({ icon: Icon, size = 20 }: { icon: LucideIcon; size?: number }) {

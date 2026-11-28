@@ -24,6 +24,9 @@ class MidyoAudioModule : Module() {
     AsyncFunction("resetAll") { engine().resetAll() }.runOnQueue(Queues.MAIN)
     AsyncFunction("getPairedDevices") { engine().pairedDevices() }.runOnQueue(Queues.MAIN)
     AsyncFunction("getStatus") { engine().status() }.runOnQueue(Queues.MAIN)
+    AsyncFunction("getMediaAppIcon") { packageName: String ->
+      mediaAppIcon(requireNotNull(appContext.reactContext), packageName)
+    }
     AsyncFunction("configure") { enabled: Boolean, gains: List<Double>, countTime: Boolean ->
       engine().configure(enabled, gains, countTime)
     }.runOnQueue(Queues.MAIN)

@@ -2,7 +2,8 @@ import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 export type AudioStatus = {
-  route: { name: string; id: string } | null;
+  route: { name: string; id: string; address?: string | null } | null;
+  soundHistory?: { seconds: number; gains: number[] };
   apps: { packageName: string; name: string; seconds: number }[];
   bluetoothEnabled: boolean | null;
   playing: boolean;
@@ -20,6 +21,7 @@ export type AudioStatus = {
 export type PairedDevice = { name: string; address: string; ble: boolean };
 
 type NativeAudio = {
+  getMediaAppIcon?: (packageName: string) => Promise<string | null>;
   getPairedDevices(): Promise<PairedDevice[]>;
   addListener(event: 'onAudioStatus', listener: (status: AudioStatus) => void): { remove: () => void };
   startTone(channel: string): Promise<void>;

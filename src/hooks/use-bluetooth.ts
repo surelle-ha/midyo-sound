@@ -3,6 +3,7 @@ import { AppState, NativeModules, PermissionsAndroid, Platform } from 'react-nat
 import { BleErrorCode, BleManager, State, type BleError, type Device, type Subscription } from 'react-native-ble-plx';
 
 import { batteryUpdate, readBatterySource, readTelemetry, type Battery, type BatterySource, type Telemetry } from '@/bluetooth/telemetry';
+import { normalizedName } from '@/bluetooth/library';
 
 type Issue = { message: string; settings?: 'app' | 'bluetooth' };
 type Connection = { device: Device; telemetry: Telemetry };
@@ -70,6 +71,7 @@ function useBluetoothSession() {
   const stateSubscription = useRef<Subscription | null>(null);
   const scan = useRef<{ timer?: ReturnType<typeof setTimeout>; active: boolean } | null>(null);
   const link = useRef<ActiveLink | null>(null);
+  const stopRecovery = useRef<(() => void) | null>(null);
 
   const stopScan = useCallback(() => {
     const current = scan.current;
@@ -84,9 +86,11 @@ function useBluetoothSession() {
     const subscription = AppState.addEventListener('change', (next) => {
       // Android can pause the activity while the Nearby devices prompt is open.
       if (next === 'background' && scan.current?.active) stopScan();
+      if (next === 'background') stopRecovery.current?.();
     });
     return () => {
       subscription.remove();
+      stopRecovery.current?.();
       clearTimeout(scan.current?.timer);
       scan.current = null;
       stateSubscription.current?.remove();
@@ -133,7 +137,7 @@ function useBluetoothSession() {
   }
 
   async function startScan() {
-    if (scan.current || link.current?.reading) return;
+    if (scan.current || link.current?.reading || attempting.current) return;
     if (!available) {
       setIssue({ message: 'Bluetooth scanning requires the Midyo app on Android or iOS.' });
       return;
@@ -234,10 +238,11 @@ function useBluetoothSession() {
     } : previous);
   }
 
-  async function updateLink(current: ActiveLink, discovered: Device) {
+  async function updateLink(current: ActiveLink, discovered: Device, remember?: (id: string) => void) {
     const { sources, telemetry } = await readTelemetry(discovered, current.device.manufacturerData);
     if (link.current !== current) return;
     current.sources = sources;
+    remember?.(current.device.id);
     setConnection({ device: current.device, telemetry });
     for (const { level, health } of sources) {
       for (const characteristic of [level, health]) {
@@ -250,12 +255,44 @@ function useBluetoothSession() {
   }
 
   const attempting = useRef(false);
-  async function connect(device: Device | string) {
-    const id = typeof device === 'string' ? device : device.id;
-    if (link.current?.device.id === id) return true;
+
+  async function findSavedDevice(client: BleManager, names: string[], tried: string[]) {
+    const labels = new Set(names.map(normalizedName).filter(Boolean));
+    if ((!labels.size && !tried.length) || AppState.currentState === 'background') return null;
+    const seen = new Map<string, Device>();
+    const results = await new Promise<Device[]>((resolve) => {
+      const timeout = setTimeout(() => finish([...seen.values()]), 5_000);
+      function finish(devices: Device[]) {
+        if (!stopRecovery.current) return;
+        stopRecovery.current = null;
+        clearTimeout(timeout);
+        resolve(devices);
+      }
+      stopRecovery.current = () => finish([]);
+      void client.startDeviceScan(null, { allowDuplicates: false }, (error, device) => {
+        if (error) finish([]);
+        else if (device && device.isConnectable !== false) {
+          const id = device.id.toLowerCase();
+          if (tried.includes(id)) finish([device]);
+          else if ([device.localName, device.name].some(name => labels.has(normalizedName(name ?? undefined)))) {
+            seen.set(id, device);
+          }
+        }
+      }).catch(() => finish([]));
+    });
+    await client.stopDeviceScan().catch(() => {});
+    // Avoid guessing between nearby devices with the same advertised name.
+    return results.length === 1 ? results[0] : null;
+  }
+
+  async function connectCandidates(key: string, ids: string[], names: string[], remember?: (id: string) => void) {
+    if (link.current && ids.some(id => id.toLowerCase() === link.current?.device.id.toLowerCase())) {
+      remember?.(link.current.device.id);
+      return link.current.device.id;
+    }
     if (attempting.current || link.current) return false;
     attempting.current = true;
-    setConnecting(id);
+    setConnecting(key);
     stopScan();
     setIssue(null);
     setConnectionMessage(null);
@@ -263,7 +300,29 @@ function useBluetoothSession() {
     try {
       if (!await ensureBluetooth()) return false;
       const client = getClient();
-      const connected = await client.connectToDevice(id, { timeout: 12000 });
+      const tried: string[] = [];
+      let connected: Device | undefined;
+      for (const id of ids) {
+        if (tried.includes(id.toLowerCase())) continue;
+        tried.push(id.toLowerCase());
+        try {
+          connected = await client.connectToDevice(id, { timeout: names.length ? 4500 : 12000 });
+          break;
+        } catch {
+          await client.cancelDeviceConnection(id).catch(() => {});
+        }
+      }
+      if (!connected && names.length) {
+        const discovered = await findSavedDevice(client, names, tried);
+        if (discovered) {
+          try {
+            connected = await client.connectToDevice(discovered.id, { timeout: 6500 });
+          } catch {
+            await client.cancelDeviceConnection(discovered.id).catch(() => {});
+          }
+        }
+      }
+      if (!connected) throw new Error('Saved Bluetooth device unavailable');
       current = { device: connected, reading: true, monitors: [] };
       link.current = current;
       const session = current;
@@ -274,10 +333,10 @@ function useBluetoothSession() {
       });
       const discovered = await connected.discoverAllServicesAndCharacteristics();
       session.discovered = discovered;
-      await updateLink(session, discovered);
-      return link.current === session;
+      await updateLink(session, discovered, remember);
+      return link.current === session ? connected.id : false;
     } catch {
-      await manager.current?.cancelDeviceConnection(id).catch(() => {});
+      if (current) await manager.current?.cancelDeviceConnection(current.device.id).catch(() => {});
       if (current && link.current === current) clearLink();
       setIssue({ message: 'Could not reconnect. Open the case, keep the device nearby, and try again. Audio pairing is available in Bluetooth settings.' });
       return false;
@@ -286,6 +345,15 @@ function useBluetoothSession() {
       attempting.current = false;
       setConnecting(null);
     }
+  }
+
+  async function connect(device: Device | string) {
+    const id = typeof device === 'string' ? device : device.id;
+    return Boolean(await connectCandidates(id, [id], []));
+  }
+
+  function connectSaved(key: string, ids: string[], names: string[], remember: (id: string) => void) {
+    return connectCandidates(key, ids, names, remember);
   }
 
   const connectedId = connection?.device.id;
@@ -328,7 +396,7 @@ function useBluetoothSession() {
 
   return {
     available, state, issue, devices, scanning, hasScanned, connecting, connection, connectionMessage,
-    startScan, stopScan, connect, disconnect, ensureBluetooth,
+    startScan, stopScan, connect, connectSaved, disconnect, ensureBluetooth,
   };
 }
 

@@ -12,6 +12,7 @@ export type Appearance = 'auto' | DeviceKind;
 
 export type Preferences = {
   name: string;
+  avatarUri?: string;
   profile: string;
   gains: number[];
   customProfiles: { name: string; gains: number[] }[];

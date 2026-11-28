@@ -1,27 +1,36 @@
 import { Text, View } from 'react-native';
 import { useExperience } from '@/hooks/use-experience';
-import { useBluetooth } from '@/hooks/use-bluetooth';
-import { SectionTitle, Action } from '@/components/ui';
+import { SectionTitle } from '@/components/ui';
 import { ListeningStats } from '@/components/listening-stats';
-import { router } from 'expo-router';
-import { ChartNoAxesColumnIncreasing } from 'lucide-react-native';
+import { MediaUsageList } from '@/components/media-usage';
+import { useListening } from '@/hooks/use-listening';
+
 export function Insights() {
-  const { current } = useExperience();
-  const { connection } = useBluetooth();
-  const samples = current?.samples ?? [];
-  const latest = samples.at(-1);
-  const baseline = samples.find(sample => latest && sample.level > latest.level && latest.seconds - sample.seconds >= 600);
-  const rate = latest && baseline ? (baseline.level - latest.level) / ((latest.seconds - baseline.seconds) / 3600) : null;
-  const level = connection?.telemetry.batteries.find(battery => battery.level != null)?.level;
-  const hours = rate && rate > 0 && level != null ? Math.min(48, level / rate) : null;
-  return <View className="gap-3">
+  const { current, level, prediction } = useExperience();
+  const { preferences } = useListening();
+  const observedDrop = current?.samples.some((sample, i, readings) =>
+    i > 0 && readings[i - 1].level > sample.level);
+  const status = level == null ? 'Waiting for a battery reading'
+    : !preferences.history ? 'Listening history is off'
+    : !observedDrop ? 'Waiting for the battery to drop'
+    : 'Collecting more listening data';
+  const detail = level == null ? 'Connect a device that reports its earbud or headphone battery level.'
+    : !preferences.history ? 'Turn on Track listening time in Settings to calculate an estimate.'
+    : !observedDrop ? 'Midyo has to observe a battery drop to estimate how quickly your device uses power.'
+    : 'Midyo needs at least five minutes of measured playback in a discharge cycle that includes a battery drop.';
+  const estimate = prediction && (prediction.hours >= 1
+    ? 'About ' + prediction.hours.toFixed(1) + ' hours left'
+    : 'About ' + Math.ceil(prediction.hours * 60) + ' min left');
+
+  return <View className="gap-4">
+    <MediaUsageList />
     <ListeningStats />
     <View className="gap-3 rounded-[24px] border border-edge bg-panel p-4">
       <SectionTitle>Smart battery prediction</SectionTitle>
-      <Text className="text-[28px] font-bold text-accent">{hours === null ? 'Learning your battery' : '~' + hours.toFixed(1) + ' hours left'}</Text>
-      <Text className="text-sm leading-6 text-muted">{rate ? rate.toFixed(1) + '% consumed per listening hour. Estimate varies with volume and features.' : 'Use this device while battery readings change. At least ten minutes of measured consumption is needed.'}</Text>
-      <Text className="text-xs text-muted">{samples.length} recorded battery changes</Text>
+      <Text className="text-[24px] font-bold text-accent">{estimate || status}</Text>
+      <Text className="text-sm leading-6 text-muted">{prediction
+        ? prediction.rate.toFixed(1) + '% per listening hour, based on ' + prediction.minutesObserved + ' min of playback.'
+        : detail}</Text>
     </View>
-    <Action label="Media usage" icon={ChartNoAxesColumnIncreasing} secondary onPress={() => router.push('/me/media')} />
   </View>;
 }

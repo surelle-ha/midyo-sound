@@ -182,7 +182,6 @@ function useListeningState() {
     resetPreferences, appearance, changeAppearance, deviceLabel: name ?? audioRoute?.name, saveProfile, deleteProfile, updateBand,
     supported: nativeAudio !== null,
     showMediaVolume: () => nativeAudio?.showMediaVolume(),
-    clearHistory: () => nativeAudio?.clearHistory(),
   };
 }
 

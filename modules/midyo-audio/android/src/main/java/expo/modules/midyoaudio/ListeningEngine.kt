@@ -101,18 +101,20 @@ internal class ListeningEngine private constructor(private val context: Context)
     }
   }
 
+  private fun AudioDeviceInfo.isBluetoothMedia() =
+    type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+      type == AudioDeviceInfo.TYPE_HEARING_AID
+
   private fun bluetoothRoute(): AudioDeviceInfo? {
+    val connected = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isBluetoothMedia() }
     val devices = if (Build.VERSION.SDK_INT >= 33) {
       runCatching { audio.getAudioDevicesForAttributes(mediaAttributes) }.getOrDefault(emptyList())
     } else {
       @Suppress("DEPRECATION")
-      if (audio.isBluetoothA2dpOn) audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList() else emptyList()
+      if (audio.isBluetoothA2dpOn) connected else emptyList()
     }
-    val connectedIds = audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.id }.toSet()
-    return devices.filter { it.id in connectedIds }.firstOrNull {
-      it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
-        || it.type == AudioDeviceInfo.TYPE_HEARING_AID
-    }
+    return devices.firstOrNull { device -> connected.any { it.id == device.id } }
+      ?: if (mediaActive) null else connected.singleOrNull()
   }
 
   private fun date(daysAgo: Int = 0): String {
@@ -131,13 +133,13 @@ internal class ListeningEngine private constructor(private val context: Context)
     val elapsed = (now - lastTick).coerceIn(0, 2_500)
     lastTick = now
     val previousRoute = route?.id
+    mediaActive = audio.isMusicActive
     route = bluetoothRoute()
     if (previousRoute != route?.id) appSeconds.clear()
-    mediaActive = audio.isMusicActive
     listening = route != null && mediaActive
     if (route == null) stopTone()
-    if (listening && externalSessions.values.distinct().size == 1) {
-      val owner = externalSessions.values.first()
+    val owner = externalSessions.values.distinct().singleOrNull()
+    if (listening && listeningSinceTick && previousRoute == route?.id && owner != null) {
       appSeconds[owner] = (appSeconds[owner] ?: 0) + elapsed
     }
     if (keepHistory && listeningSinceTick && listening && previousRoute == route?.id && elapsed > 0) {
@@ -146,6 +148,11 @@ internal class ListeningEngine private constructor(private val context: Context)
       val edit = history.edit().putLong(today, history.getLong(today, 0) + elapsed)
         .putLong("total", history.getLong("total", 0) + elapsed)
         .remove(date(31))
+      edit.putLong("dna-time", history.getLong("dna-time", 0) + elapsed)
+      if (equalizerEnabled) gains.forEachIndexed { band, gain ->
+        val key = "dna-band-$band"
+        edit.putLong(key, history.getLong(key, 0) + (gain * 100).roundToInt() * elapsed)
+      }
       if (device != null) {
         edit.putLong(device + "total", history.getLong(device + "total", 0) + elapsed)
           .putLong(device + today, history.getLong(device + today, 0) + elapsed)
@@ -168,8 +175,20 @@ internal class ListeningEngine private constructor(private val context: Context)
     }
   }
 
+  private fun soundHistory(): Map<String, Any> {
+    val time = history.getLong("dna-time", 0)
+    val gains = List(5) { band ->
+      if (time > 0) history.getLong("dna-band-$band", 0) / (100.0 * time) else 0.0
+    }
+    return mapOf("seconds" to (time / 1000).toDouble(), "gains" to gains)
+  }
+
   fun status(): Map<String, Any?> = mapOf(
-    "route" to route?.let { mapOf("name" to it.productName.toString(), "id" to it.historyKey()) },
+    "route" to route?.let {
+      mapOf("name" to it.productName.toString(), "id" to it.historyKey(),
+        "address" to if (Build.VERSION.SDK_INT >= 28) it.address else null)
+    },
+    "soundHistory" to soundHistory(),
     "apps" to appSeconds.map { (owner, duration) -> mapOf("packageName" to owner, "seconds" to (duration / 1000).toInt(), "name" to runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(owner, 0)).toString() }.getOrDefault(owner)) },
     "bluetoothEnabled" to runCatching {
       if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) null
@@ -192,11 +211,14 @@ internal class ListeningEngine private constructor(private val context: Context)
 
   fun clearHistory() {
     history.edit().clear().apply()
+    appSeconds.clear()
     listeningSinceTick = false
     tick()
   }
 
   fun configure(enabled: Boolean, values: List<Double>, countTime: Boolean = true) {
+    // Close the interval with the old configuration before switching profiles.
+    tick()
     if (equalizerEnabled != enabled) attempted.retainAll(effects.keys)
     equalizerEnabled = enabled
     if (values.size == 5) gains = values.map { it.coerceIn(-12.0, 12.0) }

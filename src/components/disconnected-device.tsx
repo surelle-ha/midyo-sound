@@ -6,13 +6,17 @@ import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Action, colors, Kicker, Page } from '@/components/ui';
 import { useBluetooth } from '@/hooks/use-bluetooth';
 import { useListening } from '@/hooks/use-listening';
+import { UpgradeButton } from '@/components/upgrade-button';
 
 export function DisconnectedDevice() {
   const { state } = useBluetooth();
   const { audio, openBluetoothSettings } = useListening();
   const off = audio?.bluetoothEnabled === false || state === State.PoweredOff;
   return <Page>
-    <Text accessibilityRole="header" className="text-[35px] font-bold tracking-[-1.5px] text-ink">My Device</Text>
+    <View className="flex-row flex-wrap items-center justify-between gap-2">
+      <Text accessibilityRole="header" className="text-[35px] font-bold tracking-[-1.5px] text-ink">My Device</Text>
+      <UpgradeButton />
+    </View>
     <View className="relative my-5 h-[250px] items-center justify-center">
       <View className="absolute inset-0" accessible={false}>
         <Svg width="100%" height="100%" viewBox="0 0 360 250">
