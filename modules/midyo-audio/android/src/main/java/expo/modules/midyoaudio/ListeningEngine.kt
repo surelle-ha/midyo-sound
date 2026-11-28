@@ -171,6 +171,10 @@ internal class ListeningEngine private constructor(private val context: Context)
   fun status(): Map<String, Any?> = mapOf(
     "route" to route?.let { mapOf("name" to it.productName.toString(), "id" to it.historyKey()) },
     "apps" to appSeconds.map { (owner, duration) -> mapOf("packageName" to owner, "seconds" to (duration / 1000).toInt(), "name" to runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(owner, 0)).toString() }.getOrDefault(owner)) },
+    "bluetoothEnabled" to runCatching {
+      if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) null
+      else context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.isEnabled
+    }.getOrNull(),
     "playing" to listening,
     "mediaActive" to mediaActive,
     "mediaMuted" to (audio.isStreamMute(AudioManager.STREAM_MUSIC) || audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0),

@@ -9,8 +9,8 @@ import { useListening } from '@/hooks/use-listening';
 
 export function DisconnectedDevice() {
   const { state } = useBluetooth();
-  const { openBluetoothSettings } = useListening();
-  const off = state === State.PoweredOff;
+  const { audio, openBluetoothSettings } = useListening();
+  const off = audio?.bluetoothEnabled === false || state === State.PoweredOff;
   return <Page>
     <Text accessibilityRole="header" className="text-[35px] font-bold tracking-[-1.5px] text-ink">My Device</Text>
     <View className="relative my-5 h-[250px] items-center justify-center">

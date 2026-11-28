@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 export type AudioStatus = {
   route: { name: string; id: string } | null;
   apps: { packageName: string; name: string; seconds: number }[];
+  bluetoothEnabled: boolean | null;
   playing: boolean;
   mediaActive: boolean;
   mediaMuted: boolean;

@@ -32,7 +32,8 @@ function useExperienceState() {
   const name = audio?.route?.name ?? (connection ? deviceName(connection.device) : null);
   useEffect(() => {
     if (!routeId) { reconnectAttempt.current = null; return; }
-    if (!loaded || connection || reconnectAttempt.current === routeId) return;
+    if (connection) { reconnectAttempt.current = routeId; return; }
+    if (!loaded || reconnectAttempt.current === routeId) return;
     const saved = data.devices.find(device => device.id === 'audio:' + routeId);
     if (!saved?.bleId) return;
     reconnectAttempt.current = routeId;

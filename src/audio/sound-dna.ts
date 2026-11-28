@@ -28,8 +28,8 @@ export function soundDNA(values: number[]) {
   const bars = Array.from({ length: 120 }, (_, index) => {
     const phase = index / 120 * Math.PI * 2;
     const blend = gains[Math.floor(index / 24)] / 12;
-    return 18 + (1 + Math.sin(phase * 3 + seed / 40)) * 20 +
-      (1 + Math.cos(phase * 7 + seed / 23)) * 7 + (blend + 1) * 15;
+    return Math.min(78, 18 + (1 + Math.sin(phase * 3 + seed / 40)) * 20 +
+      (1 + Math.cos(phase * 7 + seed / 23)) * 7 + (blend + 1) * 15);
   });
   return { name, description, traits, bars };
 }
