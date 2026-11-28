@@ -323,7 +323,7 @@ internal class ListeningEngine private constructor(private val context: Context)
       context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.bondedDevices
         ?.filter { it.bluetoothClass?.majorDeviceClass == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO }
         ?.map { mapOf("name" to (it.name ?: "Audio device"), "address" to it.address,
-          "ble" to (it.type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE)) } ?: emptyList()
+          "ble" to (it.type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE || it.type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_DUAL)) } ?: emptyList()
     }.getOrDefault(emptyList())
   }
 

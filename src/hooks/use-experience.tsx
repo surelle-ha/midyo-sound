@@ -35,10 +35,15 @@ function useExperienceState() {
     if (connection) { reconnectAttempt.current = routeId; return; }
     if (!loaded || reconnectAttempt.current === routeId) return;
     const saved = data.devices.find(device => device.id === 'audio:' + routeId);
-    if (!saved?.bleId) return;
     reconnectAttempt.current = routeId;
-    void connect(saved.bleId);
-  }, [routeId, loaded, connection, connect, data.devices]);
+    async function restore() {
+      const devices = saved?.bleId ? [] : await nativeAudio?.getPairedDevices().catch(() => []) ?? [];
+      const paired = devices.find(device => device.ble && device.name.toLowerCase() === audio?.route?.name.toLowerCase());
+      const bleId = saved?.bleId ?? paired?.address;
+      if (reconnectAttempt.current === routeId && bleId) await connect(bleId);
+    }
+    void restore();
+  }, [routeId, loaded, connection, connect, data.devices, audio?.route?.name]);
   const level = connection?.telemetry.batteries.find(({ level }) => level !== null)?.level;
   const seconds = audio?.deviceTotalSeconds ?? 0;
   const live = useRef({ id, level, seconds, playing: audio?.playing });
