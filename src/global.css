@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+@theme {
+  --color-canvas: #111017;
+  --color-panel: #1b1924;
+  --color-edge: #312d40;
+  --color-ink: #f6f3ff;
+  --color-muted: #b4aec4;
+  --color-accent: #c8b9ff;
+  --color-mint: #9de7c3;
+  --color-alert: #ffbbaf;
+}

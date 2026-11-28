@@ -1,0 +1,62 @@
+{
+  "expo": {
+    "name": "Midyo",
+    "slug": "midyo",
+    "version": "1.2.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/midyo-icon.png",
+    "scheme": "midyo",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.anonymous.midyo"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#111017",
+        "foregroundImage": "./assets/images/midyo-adaptive.png",
+        "monochromeImage": "./assets/images/midyo-mono.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT"
+      ],
+      "package": "com.anonymous.midyo",
+      "versionCode": 3
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/midyo-icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "react-native-ble-plx",
+        {
+          "bluetoothAlwaysPermission": "Allow Midyo to discover nearby Bluetooth Low Energy devices and read their device information.",
+          "neverForLocation": true,
+          "isBackgroundEnabled": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#111017",
+          "imageWidth": 140,
+          "image": "./assets/images/midyo-adaptive.png"
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Allow Midyo to detect steps and show an awareness reminder while you use earphones."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
