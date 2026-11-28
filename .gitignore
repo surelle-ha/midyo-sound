@@ -48,3 +48,8 @@ example
 .env
 .env.*
 !.env.example
+
+# Native module build outputs
+**/build/
+**/.cxx/
+**/.gradle/

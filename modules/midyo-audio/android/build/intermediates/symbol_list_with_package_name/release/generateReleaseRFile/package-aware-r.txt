@@ -1,2 +1,0 @@
-expo.modules.midyoaudio
-drawable midyo_notification

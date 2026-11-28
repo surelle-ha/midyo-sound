@@ -1,9 +1,0 @@
-expo.modules.midyoaudio.midyo-audio-pngs-0 D:\Workspace\midyo\modules\midyo-audio\android\build\generated\res\pngs\release
-expo.modules.midyoaudio.midyo-audio-updated_navigation_xml-1 D:\Workspace\midyo\modules\midyo-audio\android\build\generated\updated_navigation_xml\release
-expo.modules.midyoaudio.midyo-audio-mergeReleaseResources-2 D:\Workspace\midyo\modules\midyo-audio\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
-expo.modules.midyoaudio.midyo-audio-mergeReleaseResources-3 D:\Workspace\midyo\modules\midyo-audio\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
-expo.modules.midyoaudio.midyo-audio-release-4 D:\Workspace\midyo\modules\midyo-audio\android\build\intermediates\merged_res\release\mergeReleaseResources
-expo.modules.midyoaudio.midyo-audio-release-5 D:\Workspace\midyo\modules\midyo-audio\android\build\intermediates\packaged_res\release\packageReleaseResources
-expo.modules.midyoaudio.midyo-audio-main-6 D:\Workspace\midyo\modules\midyo-audio\android\src\main\res
-expo.modules.midyoaudio.midyo-audio-release-7 D:\Workspace\midyo\modules\midyo-audio\android\src\release\res
-gradleHome-0 C:\Users\Harold Eustaquio\.gradle
