@@ -22,6 +22,7 @@ class MidyoAudioModule : Module() {
     AsyncFunction("stopTone") { engine().stopTone() }.runOnQueue(Queues.MAIN)
     AsyncFunction("cue") { engine().cue() }.runOnQueue(Queues.MAIN)
     AsyncFunction("resetAll") { engine().resetAll() }.runOnQueue(Queues.MAIN)
+    AsyncFunction("getPairedDevices") { engine().pairedDevices() }.runOnQueue(Queues.MAIN)
     AsyncFunction("getStatus") { engine().status() }.runOnQueue(Queues.MAIN)
     AsyncFunction("configure") { enabled: Boolean, gains: List<Double>, countTime: Boolean ->
       engine().configure(enabled, gains, countTime)

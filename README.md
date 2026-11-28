@@ -44,3 +44,13 @@ Media usage identifies Android players that share audio-effects sessions. Attrib
 ## Structured commits
 
 Install with pnpm to enable Husky. Commit messages follow Conventional Commits, for example feat: add a device library, or fix: clear disconnected battery readings.
+
+## Sound DNA and reconnecting
+
+Me includes Sound DNA, a deterministic visual fingerprint and personality derived from the five equalizer gains. Its trait percentages describe tuning preferences.
+
+Discover opens the device library. Add a device opens the nearby scanner. Known BLE identifiers reconnect directly without a scan, and a saved BLE data connection is attempted once when the matching Bluetooth media route returns. Android also lists bonded audio devices when Nearby devices permission is available. Audio-only devices use Android Bluetooth settings to establish their audio connection.
+
+Onboarding verifies Bluetooth power, Nearby devices access (or Location on older Android), notification permission on Android 13+, and motion permission before completion. Returning from system settings refreshes the permission checklist.
+
+The device-type backdrop fades in place while the sheet slides independently. The equalizer toggle uses a short PCM click through Android media output.

@@ -7,7 +7,7 @@ import { useBluetooth } from '@/hooks/use-bluetooth';
 import { useListening } from '@/hooks/use-listening';
 
 export type LibraryDevice = {
-  id: string; name: string; color: string; kind: 'earbuds' | 'headphones';
+  id: string; bleId?: string; originalName?: string; name: string; color: string; kind: 'earbuds' | 'headphones';
   sessions: { start: number; end?: number }[]; seconds: number;
   samples: { time: number; level: number; seconds: number }[];
 };
@@ -20,15 +20,24 @@ const initial: Experience = { onboarded: false, devices: [], breakMinutes: 60, d
 const key = 'midyo/experience-v1';
 
 function useExperienceState() {
-  const { connection, disconnect } = useBluetooth();
+  const { connection, disconnect, connect } = useBluetooth();
   const { audio, warning, resetPreferences } = useListening();
   const [data, setData] = useState(initial);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const previous = useRef<string | null>(null);
+  const reconnectAttempt = useRef<string | null>(null);
   const routeId = audio?.route?.id;
   const id = routeId ? 'audio:' + routeId : connection ? 'ble:' + connection.device.id : null;
   const name = audio?.route?.name ?? (connection ? deviceName(connection.device) : null);
+  useEffect(() => {
+    if (!routeId) { reconnectAttempt.current = null; return; }
+    if (!loaded || connection || reconnectAttempt.current === routeId) return;
+    const saved = data.devices.find(device => device.id === 'audio:' + routeId);
+    if (!saved?.bleId) return;
+    reconnectAttempt.current = routeId;
+    void connect(saved.bleId);
+  }, [routeId, loaded, connection, connect, data.devices]);
   const level = connection?.telemetry.batteries.find(({ level }) => level !== null)?.level;
   const seconds = audio?.deviceTotalSeconds ?? 0;
   const live = useRef({ id, level, seconds, playing: audio?.playing });
@@ -43,7 +52,16 @@ function useExperienceState() {
     if (loaded) void AsyncStorage.setItem(key, JSON.stringify(data)).catch(() => setError('Device data could not be saved.'));
   }, [data, loaded]);
   useEffect(() => {
-    if (!loaded || previous.current === id) return;
+    if (!loaded) return;
+    if (previous.current === id) {
+      if (id && connection?.device.id) {
+        const bleId = connection.device.id;
+        const timer = setTimeout(() => setData(state => state.devices.some(device => device.id === id && device.bleId !== bleId)
+          ? { ...state, devices: state.devices.map(device => device.id === id ? { ...device, bleId } : device) } : state), 0);
+        return () => clearTimeout(timer);
+      }
+      return;
+    }
     const old = previous.current;
     previous.current = id;
     const now = Date.now();
@@ -52,12 +70,12 @@ function useExperienceState() {
         ...device, sessions: device.sessions.map(session => session.end ? session : { ...session, end: now }),
       } : device);
       if (id && name) {
-        if (!devices.some(device => device.id === id)) devices = [...devices, { id, name, color: '#c8b9ff', kind: 'earbuds', sessions: [], seconds: 0, samples: [] }];
-        devices = devices.map(device => device.id === id ? { ...device, sessions: [...device.sessions, { start: now }].slice(-100) } : device);
+        if (!devices.some(device => device.id === id)) devices = [...devices, { id, name, originalName: name, bleId: connection?.device.id, color: '#c8b9ff', kind: 'earbuds', sessions: [], seconds: 0, samples: [] }];
+        devices = devices.map(device => device.id === id ? { ...device, bleId: connection?.device.id ?? device.bleId, sessions: [...device.sessions, { start: now }].slice(-100) } : device);
       }
       return { ...state, devices };
     });
-  }, [id, name, loaded]);
+  }, [id, name, loaded, connection?.device.id]);
   useEffect(() => {
     if (!loaded || !id) return;
     const timer = setInterval(() => {

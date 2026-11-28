@@ -3,6 +3,7 @@ import { Code2, ChartNoAxesColumnIncreasing, CircleHelp, Settings2, SlidersHoriz
 import { Text, View } from 'react-native';
 
 import { MenuItem } from '@/components/me-ui';
+import { SoundDNA } from '@/components/sound-dna';
 import { Page } from '@/components/ui';
 import { useListening } from '@/hooks/use-listening';
 
@@ -21,7 +22,7 @@ export default function MeScreen() {
           <Text className="text-sm text-muted">Stored on this device</Text>
         </View>
       </View>
-      <View className="gap-2.5"><MenuItem title="Developer" subtitle="Reset app data and onboarding" icon={Code2} onPress={() => router.push("/me/developer")} />
+      <SoundDNA /><View className="gap-2.5"><MenuItem title="Developer" subtitle="Reset app data and onboarding" icon={Code2} onPress={() => router.push("/me/developer")} />
         <MenuItem title="Settings" subtitle="Name, device type, and reminders" icon={Settings2} onPress={() => router.navigate('/me/settings')} />
         <MenuItem title="Sound profiles" subtitle="Equalizer presets and custom tuning" icon={SlidersHorizontal} onPress={() => router.navigate('/me/profiles')} />
         <MenuItem title="Listening data" subtitle="Daily and total Bluetooth listening time" icon={ChartNoAxesColumnIncreasing} onPress={() => router.navigate('/me/data')} />

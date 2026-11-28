@@ -24,13 +24,13 @@ function scanIssue(error: BleError): Issue {
   return { message: 'The Bluetooth scan could not start. Try again in a moment.' };
 }
 
-async function requestPermissions(): Promise<Issue | null> {
+async function requestPermissions(prompt = true): Promise<Issue | null> {
   if (Platform.OS !== 'android') return null;
   const { PERMISSIONS, RESULTS } = PermissionsAndroid;
   const permissions = Number(Platform.Version) >= 31
     ? [PERMISSIONS.BLUETOOTH_SCAN, PERMISSIONS.BLUETOOTH_CONNECT]
     : [PERMISSIONS.ACCESS_FINE_LOCATION];
-  const results = await PermissionsAndroid.requestMultiple(permissions);
+  const results = prompt ? await PermissionsAndroid.requestMultiple(permissions) : Object.fromEntries(await Promise.all(permissions.map(async permission => [permission, await PermissionsAndroid.check(permission) ? RESULTS.GRANTED : RESULTS.DENIED])));
   if (permissions.every((permission) => results[permission] === RESULTS.GRANTED)) return null;
   return {
     message: Number(Platform.Version) >= 31
@@ -99,6 +99,39 @@ function useBluetoothSession() {
     };
   }, [stopScan]);
 
+  function getClient() {
+    const client = manager.current ?? new BleManager();
+    manager.current = client;
+    stateSubscription.current ??= client.onStateChange((next) => {
+      setState(next);
+      if (next === State.PoweredOff || next === State.Unauthorized) clearLink();
+      if (scan.current?.active && next !== State.PoweredOn) {
+        setIssue(bluetoothIssue(next));
+        stopScan();
+      }
+    }, true);
+    return client;
+  }
+
+  async function ensureBluetooth(prompt = true) {
+    if (!available) {
+      setIssue({ message: 'Bluetooth requires the Android or iOS app.' });
+      return false;
+    }
+    try {
+      const denied = await requestPermissions(prompt);
+      if (denied) { setIssue(denied); return false; }
+      const next = await waitForBluetooth(getClient());
+      setState(next);
+      if (next !== State.PoweredOn) { setIssue(bluetoothIssue(next)); return false; }
+      setIssue(null);
+      return true;
+    } catch {
+      setIssue({ message: 'Bluetooth access could not be checked. Open system settings and try again.', settings: 'app' });
+      return false;
+    }
+  }
+
   async function startScan() {
     if (scan.current || link.current?.reading) return;
     if (!available) {
@@ -121,16 +154,7 @@ function useBluetoothSession() {
         return;
       }
 
-      const client = manager.current ?? new BleManager();
-      manager.current = client;
-      stateSubscription.current ??= client.onStateChange((next) => {
-        setState(next);
-        if (next === State.PoweredOff || next === State.Unauthorized) clearLink();
-        if (scan.current?.active && next !== State.PoweredOn) {
-          setIssue(bluetoothIssue(next));
-          stopScan();
-        }
-      }, true);
+      const client = getClient();
       const bluetoothState = await waitForBluetooth(client);
       if (scan.current !== operation) return;
       if (bluetoothState !== State.PoweredOn) {
@@ -225,40 +249,42 @@ function useBluetoothSession() {
     }
   }
 
-  async function connect(device: Device) {
-    const client = manager.current;
-    if (!client || link.current) return false;
+  const attempting = useRef(false);
+  async function connect(device: Device | string) {
+    const id = typeof device === 'string' ? device : device.id;
+    if (link.current?.device.id === id) return true;
+    if (attempting.current || link.current) return false;
+    attempting.current = true;
+    setConnecting(id);
     stopScan();
     setIssue(null);
     setConnectionMessage(null);
-    setConnecting(device.id);
-    const current: ActiveLink = { device, reading: true, monitors: [] };
-    link.current = current;
+    let current: ActiveLink | null = null;
     try {
-      const connected = await client.connectToDevice(device.id, { timeout: 12_000 });
-      if (link.current !== current) {
-        await connected.cancelConnection().catch(() => {});
-        return false;
-      }
-      current.disconnect = connected.onDisconnected(() => {
-        if (link.current !== current) return;
+      if (!await ensureBluetooth()) return false;
+      const client = getClient();
+      const connected = await client.connectToDevice(id, { timeout: 12000 });
+      current = { device: connected, reading: true, monitors: [] };
+      link.current = current;
+      const session = current;
+      session.disconnect = connected.onDisconnected(() => {
+        if (link.current !== session) return;
         clearLink();
-        setConnectionMessage(current.disconnecting ? null : 'The Bluetooth connection ended.');
+        setConnectionMessage(session.disconnecting ? null : 'The Bluetooth connection ended.');
       });
       const discovered = await connected.discoverAllServicesAndCharacteristics();
-      current.discovered = discovered;
-      await updateLink(current, discovered);
-      return link.current === current;
+      session.discovered = discovered;
+      await updateLink(session, discovered);
+      return link.current === session;
     } catch {
-      await client.cancelDeviceConnection(device.id).catch(() => {});
-      if (link.current === current) clearLink();
-      setIssue({ message: 'Could not connect. Move the device closer, put it in discovery mode, and try again.' });
+      await manager.current?.cancelDeviceConnection(id).catch(() => {});
+      if (current && link.current === current) clearLink();
+      setIssue({ message: 'Could not reconnect. Open the case, keep the device nearby, and try again. Audio pairing is available in Bluetooth settings.' });
       return false;
     } finally {
-      if (link.current === current) {
-        current.reading = false;
-        setConnecting(null);
-      }
+      if (current && link.current === current) current.reading = false;
+      attempting.current = false;
+      setConnecting(null);
     }
   }
 
@@ -302,7 +328,7 @@ function useBluetoothSession() {
 
   return {
     available, state, issue, devices, scanning, hasScanned, connecting, connection, connectionMessage,
-    startScan, stopScan, connect, disconnect,
+    startScan, stopScan, connect, disconnect, ensureBluetooth,
   };
 }
 

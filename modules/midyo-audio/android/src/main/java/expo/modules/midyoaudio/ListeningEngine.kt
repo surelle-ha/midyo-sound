@@ -295,10 +295,32 @@ internal class ListeningEngine private constructor(private val context: Context)
   }
 
   fun cue() {
-    if (audio.isMusicActive) return
-    val tone = android.media.ToneGenerator(AudioManager.STREAM_NOTIFICATION, 12)
-    tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 55)
-    handler.postDelayed({ tone.release() }, 100)
+    runCatching {
+      val rate = 24000
+      val samples = ShortArray(432) { index ->
+        val envelope = kotlin.math.exp(-index / 70.0)
+        (1200 * envelope * kotlin.math.sin(index * 2 * Math.PI * 1500 / rate)).toInt().toShort()
+      }
+      val click = android.media.AudioTrack.Builder().setAudioAttributes(mediaAttributes)
+        .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate)
+          .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+          .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
+        .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(samples.size * 2).build()
+      click.write(samples, 0, samples.size)
+      click.play()
+      handler.postDelayed({ runCatching { click.stop() }; click.release() }, 100)
+    }
+  }
+
+  @SuppressLint("MissingPermission")
+  fun pairedDevices(): List<Map<String, Any?>> {
+    if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return emptyList()
+    return runCatching {
+      context.getSystemService(android.bluetooth.BluetoothManager::class.java).adapter?.bondedDevices
+        ?.filter { it.bluetoothClass?.majorDeviceClass == android.bluetooth.BluetoothClass.Device.Major.AUDIO_VIDEO }
+        ?.map { mapOf("name" to (it.name ?: "Audio device"), "address" to it.address,
+          "ble" to (it.type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE)) } ?: emptyList()
+    }.getOrDefault(emptyList())
   }
 
   fun resetAll() {

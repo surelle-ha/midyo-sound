@@ -16,7 +16,10 @@ export type AudioStatus = {
   week: { date: string; seconds: number }[];
 };
 
+export type PairedDevice = { name: string; address: string; ble: boolean };
+
 type NativeAudio = {
+  getPairedDevices(): Promise<PairedDevice[]>;
   addListener(event: 'onAudioStatus', listener: (status: AudioStatus) => void): { remove: () => void };
   startTone(channel: string): Promise<void>;
   stopTone(): Promise<void>;

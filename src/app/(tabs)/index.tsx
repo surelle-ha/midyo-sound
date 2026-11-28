@@ -6,6 +6,7 @@ import { State } from 'react-native-ble-plx';
 
 import { detectDeviceKind } from '@/bluetooth/device-kind';
 import { deviceName } from '@/bluetooth/telemetry';
+import { DisconnectedDevice } from '@/components/disconnected-device';
 import { DeviceSheet } from '@/components/device-sheet';
 import { Insights } from '@/components/insights';
 import { Wellness } from '@/components/wellness';
@@ -37,7 +38,7 @@ export default function MyDeviceScreen() {
     onPanResponderRelease: (_, gesture) => { if (Math.abs(gesture.dx) > 60) changeMode(mode + (gesture.dx < 0 ? 1 : -1)); },
   });
   const route = audio?.route;
-  if (!connection && !route) return <Page><Text className="mt-10 text-[35px] font-bold text-ink">My Device</Text><Text className="my-6 text-base leading-7 text-muted">Connect your earbuds or headphones to see live battery, sound controls, and listening insights.</Text><Action label="Connect a device" icon={ScanLine} onPress={() => router.navigate('/discover')} /></Page>;
+  if (!connection && !route) return <DisconnectedDevice />;
   const name = connection ? deviceName(connection.device) : route?.name;
   const detectedKind = detectDeviceKind(connection?.telemetry, name, connection?.device.name ?? undefined);
   const kind = appearance === 'auto' ? detectedKind ?? 'earbuds' : appearance;
